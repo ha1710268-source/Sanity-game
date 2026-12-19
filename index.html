@@ -1,0 +1,1570 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sanity: The Game</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: #000;
+    color: #e8e8e8;
+    font-family: Georgia, "Times New Roman", serif;
+    height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    overflow: hidden;
+    user-select: none;
+  }
+  #game-wrapper {
+    width: 96vw;
+    max-width: 1100px;
+    height: 94vh;
+    max-height: 1000px;
+    border: 2px solid #111;
+    position: relative;
+    overflow: hidden;
+    background: #000;
+  }
+  .bg-layer {
+    position: absolute;
+    inset: 0;
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+  }
+  #bg-home { background-image: url('home.jpg'); z-index: 1; }
+  #bg-a, #bg-b {
+    opacity: 0;
+    z-index: 2;
+    transition: opacity 1.2s ease;
+    background-image: url('bg.jpg');
+  }
+  #death-msg {
+    position: absolute;
+    top: 12%;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 35;
+    width: 90%;
+    text-align: center;
+    font-family: "Courier New", Courier, monospace;
+    font-weight: 900;
+    font-size: clamp(20px, 3.2vw, 34px);
+    color: #7a1010;
+    letter-spacing: 0.04em;
+    text-shadow: 0 0 12px rgba(80,0,0,0.9), 0 2px 0 #000;
+    opacity: 0;
+    transition: opacity 1.6s ease;
+    pointer-events: none;
+    line-height: 1.35;
+  }
+  #death-msg.show { opacity: 1; }
+    #glitch-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 90;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    background: #2a080c;
+    pointer-events: none;
+  }
+  #glitch-overlay.show { display: flex; }
+  #glitch-text {
+    font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    font-weight: 300;
+    font-size: clamp(30px, 5.5vw, 58px);
+    color: #f2ece6;
+    letter-spacing: -0.03em;
+    text-align: center;
+    text-shadow: 0 0 14px rgba(0,0,0,0.85);
+    max-width: 88%;
+    line-height: 1.15;
+    text-transform: none;
+  }
+
+  #warn-screen {
+    position: absolute;
+    inset: 0;
+    z-index: 50;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: #000;
+    text-align: center;
+    padding: 32px;
+  }
+  #warn-screen h2 {
+    color: #6b1010;
+    letter-spacing: 0.35em;
+    margin-bottom: 22px;
+    font-size: 28px;
+  }
+  #warn-screen p {
+    color: #7a1a1a;
+    max-width: 520px;
+    line-height: 1.7;
+    margin-bottom: 14px;
+    font-size: 16px;
+  }
+  #warn-screen button {
+    margin-top: 22px;
+    padding: 12px 28px;
+    background: #120808;
+    border: 1px solid #5a1515;
+    color: #a33;
+    font: inherit;
+    cursor: pointer;
+  }
+  #warn-screen button:hover { background: #1a0c0c; }
+
+  #home-screen {
+    position: absolute;
+    inset: 0;
+    z-index: 40;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0,0,0,0.42);
+  }
+  #home-title {
+    font-size: 46px;
+    letter-spacing: 8px;
+    color: #eee;
+    margin-bottom: 48px;
+    text-shadow: 0 0 20px rgba(0,0,0,0.9);
+  }
+  #start-btn {
+    padding: 16px 64px;
+    font-size: 20px;
+    background: rgba(15,15,15,0.85);
+    border: 1px solid #777;
+    color: #eee;
+    cursor: pointer;
+    letter-spacing: 2px;
+  }
+  #start-btn:hover { background: rgba(40,40,40,0.95); }
+  #ending-counter {
+    position: absolute;
+    bottom: 24px;
+    left: 24px;
+    color: #aaa;
+    font-size: 18px;
+  }
+  #volume-box {
+    position: absolute;
+    bottom: 24px;
+    right: 24px;
+    color: #bbb;
+    font-size: 14px;
+  }
+  #volume-slider { width: 120px; margin-left: 8px; vertical-align: middle; }
+
+  #sanity-container {
+    position: absolute;
+    top: 16px; right: 18px;
+    z-index: 30;
+    background: rgba(0,0,0,0.78);
+    padding: 10px 16px;
+    border-radius: 5px;
+    border: 1px solid #555;
+    font-size: 14px;
+    display: none;
+  }
+  #sanity-bar-bg {
+    width: 230px; height: 16px;
+    background: #1a1a1a;
+    border: 1px solid #555;
+    margin-top: 6px;
+    overflow: hidden;
+  }
+  #sanity-bar-fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(to right, #5a0a0a, #a00000);
+    transition: width 0.85s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  #back-btn {
+    position: absolute;
+    top: 16px; left: 18px;
+    z-index: 30;
+    background: rgba(0,0,0,0.75);
+    border: 1px solid #555;
+    color: #ccc;
+    padding: 7px 14px;
+    font-size: 14px;
+    cursor: pointer;
+    display: none;
+  }
+  #back-btn:hover { background: rgba(35,35,35,0.9); }
+
+  #game-ui {
+    position: absolute;
+    bottom: 45px;
+    left: 45px;
+    width: 58%;
+    z-index: 20;
+    display: none;
+  }
+  #text-box {
+    background: rgba(0,0,0,0.84);
+    border: 1px solid #ccc;
+    padding: 18px 20px;
+    font-size: 17.5px;
+    line-height: 1.55;
+    margin-bottom: 16px;
+    min-height: 110px;
+    white-space: pre-wrap;
+  }
+  #choices { display: flex; flex-direction: column; gap: 10px; }
+  .choice-btn {
+    background: rgba(12,12,12,0.92);
+    border: 1px solid #777;
+    color: #e0e0e0;
+    padding: 12px 16px;
+    font-size: 15.5px;
+    text-align: left;
+    cursor: pointer;
+  }
+  .choice-btn:hover { background: rgba(35,35,35,0.95); border-color: #aaa; }
+
+  #ending-screen {
+    position: absolute;
+    inset: 0;
+    z-index: 100;
+    display: none;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    opacity: 0;
+    transition: opacity 1.8s ease;
+  }
+  #ending-screen.show { opacity: 1; }
+  #ending-name {
+    font-size: 34px;
+    letter-spacing: 2px;
+    margin-bottom: 28px;
+    opacity: 0;
+    transition: opacity 1.4s ease;
+  }
+  #ending-screen.show #ending-name { opacity: 1; }
+  #ending-the-end {
+    font-size: 26px;
+    opacity: 0;
+    transition: opacity 1.6s ease;
+    margin-bottom: 40px;
+  }
+  #ending-screen.show.the-end-in #ending-the-end { opacity: 1; }
+  #ending-menu-btn {
+    padding: 12px 28px;
+    font-size: 16px;
+    background: rgba(0,0,0,0.55);
+    border: 1px solid #888;
+    color: #ddd;
+    cursor: pointer;
+    opacity: 0;
+    transition: opacity 1s ease;
+  }
+  #ending-screen.show.the-end-in #ending-menu-btn { opacity: 1; }
+</style>
+</head>
+<body>
+<div id="game-wrapper">
+  <div id="bg-home" class="bg-layer"></div>
+  <div id="bg-a" class="bg-layer"></div>
+  <div id="bg-b" class="bg-layer"></div>
+  <div id="death-msg"></div>
+  <div id="glitch-overlay"><div id="glitch-text"></div></div>
+
+  <div id="warn-screen">
+    <h2>WARNING</h2>
+    <p>This game contains graphic violence, psychological horror, disturbing imagery, and themes of trauma and loss.</p>
+    <p>Player discretion is strongly advised.</p>
+    <button type="button" onclick="goHome()">I understand</button>
+  </div>
+
+  <div id="home-screen">
+    <div id="home-title">SANITY: THE GAME</div>
+    <button id="start-btn" type="button" onclick="startGame()">START</button>
+    <div id="ending-counter">Endings: 0/10</div>
+    <div id="volume-box">
+      Sound
+      <input type="range" id="volume-slider" min="0" max="1" step="0.05" value="0.28">
+    </div>
+  </div>
+
+  <button id="back-btn" type="button" onclick="goHomeFromPlay()">Menu</button>
+  <div id="sanity-container">
+    INSANITY
+    <div id="sanity-bar-bg"><div id="sanity-bar-fill"></div></div>
+  </div>
+
+  <div id="game-ui">
+    <div id="text-box"></div>
+    <div id="choices"></div>
+  </div>
+
+  <div id="ending-screen">
+    <div id="ending-name"></div>
+    <div id="ending-the-end">The End</div>
+    <button id="ending-menu-btn" type="button" onclick="goHomeFromEnding()">Back to Menu</button>
+  </div>
+</div>
+
+<audio id="bgm" loop preload="auto">
+  <source src="ambient.mp3" type="audio/mpeg">
+</audio>
+<audio id="glitchSnd" preload="auto">
+  <source src="glitch_noise.mp3" type="audio/mpeg">
+</audio>
+
+<script>
+let sanity = 0;
+let brownieAlive = true;
+let weapon = null;
+let candyLeft = true;
+let chocolateLeft = true;
+let dogTreatLeft = true;
+let petWash = false;
+let petBase = false;
+let petMom = false;
+let ended = false;
+let unlocked = [];
+let waiting = false;
+let advanceFn = null;
+
+const textBox = document.getElementById('text-box');
+const choicesEl = document.getElementById('choices');
+const sanityFill = document.getElementById('sanity-bar-fill');
+const bgm = document.getElementById('bgm');
+const volumeSlider = document.getElementById('volume-slider');
+bgm.volume = 0.28;
+volumeSlider.oninput = () => { bgm.volume = Number(volumeSlider.value); };
+
+function updateCounter() {
+  document.getElementById('ending-counter').textContent = 'Endings: ' + unlocked.length + '/10';
+}
+function unlock(id) {
+  if (!unlocked.includes(id)) unlocked.push(id);
+  updateCounter();
+}
+function updateBar() {
+  sanityFill.style.width = Math.min(100, (sanity / 10) * 100) + '%';
+  if (sanity >= 10 && !ended) {
+    ended = true;
+    setTimeout(() => playOutro('suicideB', true), 700);
+  }
+}
+function addSanity(n) {
+  if (ended) return;
+  sanity = Math.max(0, Math.min(10, sanity + n));
+  updateBar();
+}
+function show(text) {
+  textBox.innerHTML = text;
+  choicesEl.innerHTML = '';
+  waiting = true;
+}
+function pages(lines, done) {
+  let i = 0;
+  const step = () => {
+    if (i >= lines.length) {
+      waiting = false;
+      advanceFn = null;
+      done();
+      return;
+    }
+    show(lines[i]);
+    i += 1;
+    advanceFn = step;
+  };
+  step();
+}
+function choices(list) {
+  choicesEl.innerHTML = '';
+  waiting = false;
+  advanceFn = null;
+  list.forEach(item => {
+    const btn = document.createElement('button');
+    btn.className = 'choice-btn';
+    btn.type = 'button';
+    btn.textContent = item.label;
+    btn.onclick = (e) => { e.stopPropagation(); item.fn(); };
+    choicesEl.appendChild(btn);
+  });
+}
+function advance() {
+  if (waiting && advanceFn) advanceFn();
+}
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') advance();
+});
+document.getElementById('game-ui').addEventListener('click', () => advance());
+
+function playMusic() {
+  bgm.volume = Number(volumeSlider.value);
+  bgm.play().catch(() => {});
+}
+
+let bgCurrent = null;
+let bgToggle = false;
+let deathMsgStarted = false;
+let deathMsgTimer = null;
+let glitchTimers = [];
+
+const GLITCH_MESSAGES = [
+  "I see you",
+  "I'm making them so beautiful",
+  "You shouldn't be playing this alone",
+  "Are you scared of dying?",
+  "I want to watch you bleed",
+  "Stop trying to be the hero"
+];
+
+function setBackground(file) {
+  if (!file || file === bgCurrent) return;
+  bgCurrent = file;
+  const a = document.getElementById('bg-a');
+  const b = document.getElementById('bg-b');
+  const incoming = bgToggle ? a : b;
+  const outgoing = bgToggle ? b : a;
+  incoming.style.backgroundImage = "url('" + file + "')";
+  incoming.style.opacity = '0';
+  void incoming.offsetHeight;
+  incoming.style.opacity = '1';
+  outgoing.style.opacity = '0';
+  bgToggle = !bgToggle;
+}
+
+function hideGameBackgrounds() {
+  document.getElementById('bg-a').style.opacity = '0';
+  document.getElementById('bg-b').style.opacity = '0';
+  bgCurrent = null;
+  hideDeathMsg(true);
+  clearGlitchTimers();
+}
+
+function startDeathMessages() {
+  if (deathMsgStarted || ended) return;
+  deathMsgStarted = true;
+  const el = document.getElementById('death-msg');
+  const msgs = [
+    "He trusted you, But you let him die",
+    "Wasn't he your Bestfriend?",
+    "How can you just continue like nothing happened?",
+    "He wants you to join him",
+    "Do it, end your suffering and be free",
+    "You disgust me, human.",
+    "I hope you rot in here... forever."
+  ];
+  let i = 0;
+  const showNext = () => {
+    if (ended || i >= msgs.length) {
+      el.classList.remove('show');
+      el.textContent = '';
+      return;
+    }
+    el.textContent = msgs[i];
+    el.classList.add('show');
+    i += 1;
+    deathMsgTimer = setTimeout(() => {
+      el.classList.remove('show');
+      setTimeout(showNext, 800);
+    }, 25000);
+  };
+  showNext();
+}
+
+function hideDeathMsg(force) {
+  const el = document.getElementById('death-msg');
+  if (force) {
+    el.classList.remove('show');
+    el.textContent = '';
+    if (deathMsgTimer) clearTimeout(deathMsgTimer);
+  }
+}
+
+function clearGlitchTimers() {
+  glitchTimers.forEach(t => clearTimeout(t));
+  glitchTimers = [];
+}
+
+function scheduleGlitches() {
+  clearGlitchTimers();
+  [45000, 110000, 190000, 260000, 330000, 400000].forEach((d, idx) => {
+    glitchTimers.push(setTimeout(() => triggerGlitch(idx), d));
+  });
+}
+
+function triggerGlitch(idx) {
+  if (ended) return;
+  const overlay = document.getElementById('glitch-overlay');
+  document.getElementById('glitch-text').textContent = GLITCH_MESSAGES[idx] || "";
+  overlay.classList.add('show');
+  const snd = document.getElementById('glitchSnd');
+  try { snd.currentTime = 0; snd.play(); } catch (e) {}
+  setTimeout(() => overlay.classList.remove('show'), 2000);
+}
+
+function markBrownieDead() {
+  if (!brownieAlive) return;
+  brownieAlive = false;
+  document.body.classList.add('brownie-dead');
+  // red death messages begin 15 seconds after Brownie dies
+  setTimeout(() => startDeathMessages(), 15000);
+}
+
+function goHome() {
+  document.getElementById('warn-screen').style.display = 'none';
+  document.getElementById('home-screen').style.display = 'flex';
+  hideGameBackgrounds();
+  document.getElementById('game-ui').style.display = 'none';
+  document.getElementById('sanity-container').style.display = 'none';
+  document.getElementById('back-btn').style.display = 'none';
+  document.getElementById('ending-screen').style.display = 'none';
+  document.getElementById('ending-screen').classList.remove('show', 'the-end-in');
+  document.getElementById('glitch-overlay').classList.remove('show');
+  document.body.classList.remove('brownie-dead');
+  deathMsgStarted = false;
+  updateCounter();
+  playMusic();
+}
+function goHomeFromPlay() {
+  ended = false;
+  goHome();
+}
+function goHomeFromEnding() {
+  ended = false;
+  goHome();
+}
+
+function startGame() {
+  sanity = 0;
+  brownieAlive = true;
+  weapon = null;
+  candyLeft = true;
+  chocolateLeft = true;
+  dogTreatLeft = true;
+  petWash = false;
+  petBase = false;
+  petMom = false;
+  ended = false;
+  deathMsgStarted = false;
+  document.body.classList.remove('brownie-dead');
+  updateBar();
+  document.getElementById('home-screen').style.display = 'none';
+  document.getElementById('game-ui').style.display = 'block';
+  document.getElementById('sanity-container').style.display = 'block';
+  document.getElementById('back-btn').style.display = 'block';
+  setBackground('bg.jpg');
+  playMusic();
+  scheduleGlitches();
+  pages([
+    "My name is Ryan.\nI'm 15 years old.",
+    "I need to find my friends, Tom and Stacy.\nThey went out yesterday to a party and haven't returned since.",
+    "They aren't at their homes either. Nobody has heard from them.",
+    "Come on, Brownie. We need to find both of these guys.",
+    "They're probably just playing a prank on me.\nWe leave in the afternoon.",
+    "Brownie has been my dog since he was a little puppy.\nHe has never left my side.",
+    "Before we go, I take my medicine.\nThe same ones I've been taking for a while now.\nJust in case."
+  ], momScene);
+}
+
+function momScene() {
+  pages([
+    "Mom is standing by the door.\nShe hands you a small chocolate bar — your favourite.",
+    "\"Ryan, please. Just call the police.\nDon't go looking for them yourself.\"",
+    "Her voice is tense. Worried. She already knows you won't listen."
+  ], () => choices([
+    { label: "Agree and stay home", fn: () => playOutro('cowardA') },
+    { label: "Tell her you're going anyway", fn: leaveHome }
+  ]));
+}
+
+function leaveHome() {
+  pages([
+    "You look at her and shake your head.\n\"I have to go, Mom.\"",
+    "She doesn't stop you. She only watches as you pocket the chocolate, call Brownie, and leave."
+  ], () => {
+    setBackground('bg_road.jpg');
+    arrive();
+  });
+}
+
+function arrive() {
+  pages([
+    "The house sits at the end of a quiet street.\nToo quiet for a place that supposedly held a party.",
+    "The windows are dark. The front door is slightly open.\nBrownie growls low in his throat.",
+    "You push the door open and step inside."
+  ], () => {
+    setBackground('bg_crosses.jpg');
+    oldLady();
+  });
+}
+
+function oldLady() {
+  pages([
+    "An old lady appears in the hallway.\nShe smiles, like she was expecting us or something.",
+    "She leads you and Brownie into the living room.\nThe three of you sit down."
+  ], () => {
+    setBackground('bg_lady.jpg');
+    pages([
+      "You ask who she is.",
+      "\"Someone who has been waiting for you to come to this house... Ryan.\"",
+      "\"Tom and Stacy were so well mannered and obedient.\nI hope you are too\""
+    ], cookieChoice);
+  });
+}
+
+function cookieChoice() {
+  pages([
+    "She holds a treat out toward Brownie.\nShe points to a cookie jar on the table.\nThe cookies look fresh and fudgy.",
+    "\"Go on then, eat up quickly.\nI'm waiting.\""
+  ], () => choices([
+    { label: "Eat the cookies and let Brownie have the treat", fn: bothEat },
+    { label: "Eat the cookies but stop Brownie", fn: onlyRyan },
+    { label: "Refuse the cookies but let Brownie eat", fn: onlyBrownie },
+    { label: "Refuse both", fn: refuseBoth }
+  ]));
+}
+
+function bothEat() {
+  pages([
+    "You take a cookie. Brownie eats the treat.",
+    "A few seconds later your vision swims. You try to stand. Your legs don't listen.",
+    "You signal Brownie to follow, but he only whimpers and stays still.",
+    "The old woman smiles wider.\n\"You and your friends will make such good meat.\"",
+    "You collapse, holding Brownie."
+  ], () => showEndingScreen("You Died", "black", "red"));
+}
+
+function onlyRyan() {
+  pages([
+    "You take a cookie and pull Brownie back from the treat.",
+    "The room tilts. Your stomach turns. You drop to your knees.",
+    "Brownie presses against you, worried. You try to gesture him to run.",
+    "The old woman kicks him hard across the room.\nHe yelps.\nEverything goes dark.",
+    "You know that you have failed everyone."
+  ], () => showEndingScreen("You Died", "black", "red"));
+}
+
+function onlyBrownie() {
+  pages([
+    "You refuse the cookies.\nBrownie, reluctantly, takes the treat.",
+    "He whimpers almost immediately. His legs fold under him.",
+    "You scoop him up as he starts to seize. You scream his name into the quiet house.",
+    "The old woman just watches, still smiling.\nThere are two things on the table.\nA fork and a knife."
+  ], () => choices([
+    { label: "Grab the fork", fn: () => killLady("fork", true) },
+    { label: "Grab the knife", fn: () => killLady("knife", true) }
+  ]));
+}
+
+function refuseBoth() {
+  pages([
+    "You shake your head.\n\"We're not hungry.\"",
+    "The old woman's smile freezes.\nShe steps closer, voice soft and wrong.",
+    "\"It will make you big and beautiful.\nJust a little. For me.\"",
+    "She tries to force the treat toward Brownie's mouth.",
+    "Brownie snaps and bites her hand hard.\nShe shrieks."
+  ], () => choices([
+    { label: "Leave the house right now", fn: () => playOutro('cowardB') },
+    { label: "Kill her", fn: () => {
+      pages(["There are two things on the table.\nA fork and a knife."], () => choices([
+        { label: "Grab the fork", fn: () => killLady("fork", false) },
+        { label: "Grab the knife", fn: () => killLady("knife", false) }
+      ]));
+    }}
+  ]));
+}
+
+function killLady(w, brownieDeadFromTreat) {
+  weapon = w;
+  pages([
+    "You pick up the " + w + ".",
+    "You lunge at the old lady.",
+    "The " + w + " plunges deep into the loose skin of her neck.",
+    "No blood.\nShe doesn't even flinch.\nHer smile is still wide as she turns her head to stare into your eyes.",
+    "\"Well thats not very nice of you\" she complains.\n \"They won't like what you're doing\" .",
+    "You repeatedly stab her face until her body drops to the floor.",
+    "Her corpse' eyes stay open.\nA chill runs down your spine."
+  ], () => {
+    addSanity(1);
+    if (brownieDeadFromTreat) {
+      markBrownieDead();
+      addSanity(3);
+      pages(["Brownie is dead in your arms.\nThe treat did this, or was it your fault?."], () => brownieDeathMoment(afterLady));
+    } else {
+      pages([
+        "You look at what you've done.\nThen you look at Brownie.",
+        "You wipe your hands and stand."
+      ], afterLady);
+    }
+  });
+}
+
+function afterLady() {
+  setBackground('bg_crosses.jpg');
+  pages([
+    "You step back into the corridor.",
+    "The walls are lined with disturbing photographs — those of children, dead animals and what seem like rituals.",
+    "Upside-down crosses hang in a an eerie clump, that isn't a good sign.",
+    "Everything is clean, like a hospital hallway. The floors shine. The air does not.",
+    "It smells like the walls are rotting from the inside, as if something wet is living behind the paint.",
+    brownieAlive
+      ? "Brownie presses against your leg. He is scared. You hold him close."
+      : "The space beside your leg is empty. You keep walking anyway.",
+    "You are not done. Tom and Stacy are still in this house."
+  ], washLead);
+}
+
+function leaveHouseChoice() {
+  // Rest-menu leave is always Coward B: scared of the house, not specifically the death-moment leave
+  playOutro('cowardB');
+}
+
+function pocketsThen(back) {
+  const lines = [
+    "You dig through your pockets.",
+    "An empty medicine wrapper. You already took them before you left home.",
+    weapon ? ("The " + weapon + " you took from the old lady's table.") : "No weapon sits in your pocket. Not yet.",
+    candyLeft ? "A piece of candy." : "The candy is gone.",
+    chocolateLeft ? "Mom's chocolate. Your favourite." : "The chocolate wrapper is empty.",
+    dogTreatLeft
+      ? "A single dog treat. Peanut butter flavour. Brownie's favourite."
+      : "The place where Brownie's treat used to be is empty."
+  ];
+  pages(lines, () => {
+    const opts = [];
+    if (candyLeft) {
+      opts.push({
+        label: "Eat the candy",
+        fn: () => {
+          candyLeft = false;
+          addSanity(-1);
+          pages(["The candy is sweet and cheap.\nFor a second you feel a little less lost.",
+                "And slightly energized."], back);
+        }
+      });
+    }
+    if (chocolateLeft) {
+      opts.push({
+        label: "Eat the chocolate",
+        fn: () => {
+          chocolateLeft = false;
+          addSanity(-2);
+          pages([
+            "It tastes like home. Warm and rich.",
+            "I hope I get back and see Mom again.",
+            "You feel a little less hungry."
+          ], back);
+        }
+      });
+    }
+    if (dogTreatLeft) {
+      opts.push({
+        label: brownieAlive ? "Give Brownie the dog treat" : "Look at Brownie's treat",
+        fn: () => {
+          if (brownieAlive) {
+            dogTreatLeft = false;
+            addSanity(-2);
+            pages([
+              "You kneel down and hold out the peanut butter treat.",
+              "Brownie happily accepts it. He wags his tail and presses against you warmly.",
+              "\"I will never let you die, boy. You're the only best friend I have.\""
+            ], back);
+          } else {
+            pages([
+              "This was for Brownie.",
+              "It's a shame I didn't give it to him before he died.",
+              "I miss you Brownie. I miss you a lot."
+            ], back);
+          }
+        }
+      });
+    }
+    opts.push({ label: "Put it all back", fn: back });
+    choices(opts);
+  });
+}
+
+function restMenu(which, next) {
+  const mark = () => {
+    if (which === 'wash') petWash = true;
+    if (which === 'base') petBase = true;
+    if (which === 'mom') petMom = true;
+  };
+  const already = which === 'wash' ? petWash : which === 'base' ? petBase : petMom;
+  const open = () => {
+    if (already) {
+      next();
+      return;
+    }
+    choices([
+      {
+        label: "Pet Brownie",
+        fn: () => {
+          if (!brownieAlive) {
+            pages([
+              "He's no longer with me.",
+              "I've failed him.",
+              "I want to pet him one last time.",
+              "But I can't, my hand stays empty.",
+              "Stop trying, he isn't coming back."
+            ], open); // back to same menu, no brownie-only branch needed beyond this
+            return;
+          }
+          mark();
+          addSanity(-2);
+          pages([
+            "Brownie wags his tail and warmly presses against your leg.",
+            "He still trusts you that you'll get both of them out of here alive.\nHe barks and looks up at you.",
+            "You drop to one knee and bury your hands in his fur.\nYou hug him tightly.",
+            "For a mere moment you feel like you're back at home.\nYou calm down and look into your best friend's eyes.",
+            "Somehow that always makes me feel better.\nDon't worry Brownie. We ain't going out like this."
+          ], next);
+        }
+      },
+      {
+        label: "Not right now",
+        fn: () => {
+          mark();
+          pages(
+            brownieAlive
+              ? ["Now's not the time, boy.", "Come on. We have got to keep on moving."]
+              : ["There is no one left to stop for.", "You keep moving."],
+            next
+          );
+        }
+      },
+      { label: "Check pockets", fn: () => pocketsThen(open) },
+      { label: "Leave the house", fn: leaveHouseChoice }
+    ]);
+  };
+  open();
+}
+
+// After "he's gone" text: ONLY re-show the choice list (no scene replay)
+function brownieMissing(showChoicesOnly) {
+  pages([
+    "You look to your side to tell Brownie this, but...",
+    "Oh yeah. He's really gone.",
+    "Even though you feel like crying.",
+    "You hold back the tears and continue on...for him."
+  ], showChoicesOnly);
+}
+
+function washLead() {
+  // stay on hallway until Ryan himself enters
+  let leadDone = false;
+  const showChoicesOnly = (allowSend) => {
+    const opts = [
+      { label: "Enter the washroom", fn: enterWashroom },
+      { label: "Leave it alone", fn: leaveWash }
+    ];
+    if (allowSend && brownieAlive) {
+      opts.splice(1, 0, {
+        label: "Send Brownie in",
+        fn: () => sendWash(() => showChoicesOnly(false))
+      });
+    } else if (allowSend && !brownieAlive) {
+      // still offer once so player can hit the missing path, then menu without it
+      opts.splice(1, 0, {
+        label: "Send Brownie in",
+        fn: () => brownieMissing(() => showChoicesOnly(false))
+      });
+    }
+    choices(opts);
+  };
+  const open = () => {
+    if (leadDone) {
+      showChoicesOnly(true);
+      return;
+    }
+    pages([
+      "You hear heavy breathing coming from the old lady's washroom.",
+      "It could be someone else living in this house...\nor someone that could help you...\nor something that could kill you.",
+      "You're only 15. Yet, you still have to choose."
+    ], () => {
+      leadDone = true;
+      showChoicesOnly(true);
+    });
+  };
+  open();
+}
+
+function leaveWash() {
+  setBackground('bg_crosses.jpg');
+  pages([
+    "You didn't have the courage to dare to look inside, and inspect where the noise was coming from in the washroom.",
+    "You back away slowly."
+  ], () => restMenu('wash', basementLead));
+}
+
+function sendWash(afterMissingChoices) {
+  if (!brownieAlive) {
+    brownieMissing(afterMissingChoices);
+    return;
+  }
+  pages([
+    "You kneel down and gesture Brownie to check out and explore the washroom.",
+    "He wags his tail and runs in, bravely.",
+    "A minute later he comes running back out, shaking and terrified.",
+    "Something in there scared him badly.",
+    "\"It's okay, boy. I'm here. Stay close.\""
+  ], () => choices([
+    { label: "Go in yourself", fn: enterWashroom },
+    { label: "Leave it", fn: () => pages([
+      "You decide you've seen enough of his fear.",
+      "You back away slowly, one hand on Brownie."
+    ], () => restMenu('wash', basementLead)) }
+  ]));
+}
+
+function enterWashroom() {
+  setBackground('bg_washroom.jpg');
+  pages([
+    "You push the door open.\nThe smell of copper and rot hits you hard.",
+    "In the bathtub lies a body.\nIt is you.\nCovered in blood, eyes open, mouth stitched shut.",
+    "You stumble backward."
+  ], () => {
+    addSanity(2);
+    choices([
+      {
+        label: "Wash your face",
+        fn: () => {
+          pages([
+            "You turn the tap. Cold water hits your face.",
+            "It calms you, just a little.",
+            "You leave the washroom, shocked at what you witnessed inside it.",
+            "How could that be my body.\nI'm alive... aren't I?",
+            brownieAlive
+              ? "Before you could do anything else, Brownie starts barking at the basement door."
+              : "Before you could do anything else, the long corridor leads you toward a basement door."
+          ], () => {
+            addSanity(-1);
+            setBackground('bg_crosses.jpg');
+            restMenu('wash', basementLead);
+          });
+        }
+      },
+      {
+        label: "Just leave",
+        fn: () => pages([
+          "You back out without touching the tap.",
+          "How could that be my body.\nI'm alive... aren't I?",
+          brownieAlive
+            ? "Before you could do anything else, Brownie starts barking at the basement door."
+            : "You walk the long corridor until a basement door waits at the end of it."
+        ], () => {
+          setBackground('bg_crosses.jpg');
+          restMenu('wash', basementLead);
+        })
+      }
+    ]);
+  });
+}
+
+function basementLead() {
+  // stay on hallway until Ryan himself goes down
+  let leadDone = false;
+  const showChoicesOnly = (allowSend) => {
+    const opts = [
+      { label: "Go down yourself", fn: enterBasement },
+      { label: "Leave it closed", fn: leaveBasement }
+    ];
+    if (allowSend && brownieAlive) {
+      opts.splice(1, 0, {
+        label: "Send Brownie down",
+        fn: () => sendBasement(() => showChoicesOnly(false))
+      });
+    } else if (allowSend && !brownieAlive) {
+      opts.splice(1, 0, {
+        label: "Send Brownie down",
+        fn: () => brownieMissing(() => showChoicesOnly(false))
+      });
+    }
+    choices(opts);
+  };
+  const open = () => {
+    if (leadDone) {
+      showChoicesOnly(true);
+      return;
+    }
+    const lead = brownieAlive
+      ? [
+          "Brownie is barking hard at the basement door.\nHe seems very eager to go down, and that should worry you more than it does.",
+          "You take one look at it and know that the main character in movies gets killed in basements exactly like these.",
+          "You hesitate, even if just for a mere moment."
+        ]
+      : [
+          "You discover the basement as you walk along the house's long corridor.",
+          "You take one look at the door and know that the main character in movies gets killed in basements exactly like these.",
+          "You hesitate, even if just for a mere moment."
+        ];
+    pages(lead, () => {
+      leadDone = true;
+      showChoicesOnly(true);
+    });
+  };
+  open();
+}
+
+function leaveBasement() {
+  setBackground('bg_crosses.jpg');
+  pages(
+    brownieAlive
+      ? [
+          "You kneel down and calm Brownie down.",
+          "You decide that it's best not to go into the creepy basement.",
+          "You continue as you shudder at the thought of going down."
+        ]
+      : [
+          "You decide that it's best not to go into the creepy basement.",
+          "You continue as you shudder at the thought of those stairs."
+        ],
+    () => restMenu('base', mirrorLead)
+  );
+}
+
+function leaveBasementUp(next) {
+  pages([
+    "You force yourself to turn away from what is down here.",
+    "You climb back up the stairs, one step at a time, and push out of the basement.",
+    "The door shuts behind you. The hallway feels no safer."
+  ], () => {
+    setBackground('bg_crosses.jpg');
+    next();
+  });
+}
+
+function sendBasement(afterMissingChoices) {
+  if (!brownieAlive) {
+    brownieMissing(afterMissingChoices);
+    return;
+  }
+  pages([
+    "You kneel down and gesture Brownie toward the stairs.",
+    "He wags his tail and runs down, bravely.",
+    "You wait for him. He does not come back.",
+    "You call his name. Nothing answers.",
+    "Then you hear a whimper, NO!.",
+    "You sprint down to check.",
+    "Brownie's body is in the corner, completely de-skinned.\nYou can't fathom the scene.",
+    "Behind him, A mutilated mannequin stands alone.\nLife-sized dolls swing from the ceiling, weirdly swaying.\nEvery single one has your face sewn onto it."
+  ], () => {
+    markBrownieDead();
+    addSanity(3);
+    brownieDeathMoment(() => leaveBasementUp(() => restMenu('base', mirrorLead)));
+  });
+}
+
+function enterBasement() {
+  setBackground('bg_basement.jpg');
+  const lines = [
+    "You open the door and go down.\nThe smell is worse here.",
+    "A mutilated mannequin stands alone.\nLife-sized dolls swing from the ceiling.\nEvery single one has your face sewn onto it.",
+    "Some of the mouths are open mid-scream."
+  ];
+  if (brownieAlive) lines.push("Brownie stays glued to your calf.\n\"It's okay, boy. I'm here. Stay close.\"");
+  pages(lines, () => {
+    addSanity(2);
+    pages(["You see one doll lying on the floor."], () => choices([
+      {
+        label: "Pick it up",
+        fn: () => {
+          const d = [
+            "You pick up the doll with your face.\nThe stitches give it an unsettling vibe.",
+            "You accidentally drop it.\nWhen it hits the ground a sharp pain shoots through your body.",
+            "You fall with it and bruise yourself on the concrete."
+          ];
+          if (brownieAlive) {
+            d.push("Brownie flinches and presses against you.");
+            d.push("\"Stay close, boy. They won't hurt you. Hopefully.\"");
+          }
+          d.push("You leave the doll where it fell.");
+          pages(d, () => {
+            addSanity(1);
+            leaveBasementUp(() => restMenu('base', mirrorLead));
+          });
+        }
+      },
+      {
+        label: "Leave it",
+        fn: () => leaveBasementUp(() => restMenu('base', mirrorLead))
+      }
+    ]));
+  });
+}
+
+function mirrorLead() {
+  pages(["You notice a large mirror on the wall.\nIt is covered with a cloth."], () => choices([
+    { label: "Take the cloth off and look", fn: enterMirror },
+    { label: "Leave it covered", fn: leaveMirror }
+  ]));
+}
+
+function leaveMirror() {
+  pages([
+    "You don't hastily remove the cloth and decide to keep it as is.",
+    "There must've been a reason it's covered.",
+    "You don't want to see how you look right now either.",
+    "You continue onwards."
+  ], darkLead);
+}
+
+function enterMirror() {
+  pages([
+    "You pull the cloth away.",
+    "Your reflection has no eyes.\nNo mouth.\nJust smooth skin where they should be.\nIt looks like an unfinished sculpture.",
+    "It tilts its head the same way you do.",
+    "You throw the cloth back over the mirror.",
+    "You feel your own face to check if that was real.\nYour eyes are still there. Your mouth is still there.",
+    "You don't trust either fact.",
+    "Despite it all, you continue forward."
+  ], () => { addSanity(2); darkLead(); });
+}
+
+function darkLead() {
+  setBackground('bg_darkroom.jpg');
+  let leadDone = false;
+  const showChoicesOnly = (allowSend) => {
+    const opts = [
+      { label: "Go closer", fn: momThreat },
+      { label: "Ignore it and keep walking", fn: ignoreVoice }
+    ];
+    if (allowSend && brownieAlive) {
+      opts.splice(1, 0, {
+        label: "Send Brownie in",
+        fn: () => sendDark(() => showChoicesOnly(false))
+      });
+    } else if (allowSend && !brownieAlive) {
+      opts.splice(1, 0, {
+        label: "Send Brownie in",
+        fn: () => brownieMissing(() => showChoicesOnly(false))
+      });
+    }
+    choices(opts);
+  };
+  const open = () => {
+    if (leadDone) {
+      showChoicesOnly(true);
+      return;
+    }
+    pages([
+      "You are passing a pitch-black room with its door open.",
+      "A soft voice drifts out of the darkness.\nIt is your mother's voice.",
+      "\"Ryan... baby... come here. Mama needs you.\""
+    ], () => {
+      leadDone = true;
+      showChoicesOnly(true);
+    });
+  };
+  open();
+}
+
+function ignoreVoice() {
+  pages(
+    brownieAlive
+      ? [
+          "\"My mom doesn't talk like that, and she's at home. Come on Brownie, ignore it.\"",
+          "Brownie treads forward as he hears some words from the voice.",
+          "\"Aww, you will regret that choice. You've been a very bad boy .\"",
+          "The voice slowly fades. The room stays pitch black."
+        ]
+      : [
+          "\"My mom doesn't talk like that, and she's at home. You aren't my mom.\"",
+          "\"Aww, you will regret that choice. You've been a very bad boy.\"",
+          "The voice fades. You keep walking."
+        ],
+    () => {
+      setBackground('bg_crosses.jpg');
+      restMenu('mom', findFriends);
+    }
+  );
+}
+
+function momThreat() {
+  if (!brownieAlive) {
+    pages([
+      "You step closer to the darkness.",
+      "\"Kill the dog, Ryan.\nKill Brownie and Mama will be so proud.\"",
+      "\"If you don't... Mama will have to hurt herself.\nYou don't want that, do you?\"",
+      "\"Mama loves you so much.\nCan't you do this one little thing for her?\"",
+      "You drop down to your knees.",
+      "\"He's already dead,\" you cry out. Your voice breaks.\n\"I would give myself for him to return...but he's gone\"",
+      "The dark goes quiet.",
+      "\"Oh, I see... then I will leave you be.\nYou have suffered enough, young child.\"",
+      "The voice is gone. Nothing else comes out of the room."
+    ], () => {
+      setBackground('bg_crosses.jpg');
+      restMenu('mom', findFriends);
+    });
+    return;
+  }
+  pages([
+    "You step closer to the darkness.",
+    "\"Kill the dog, Ryan.\nKill Brownie and Mama will be so proud.\"",
+    "\"If you don't... Mama will have to hurt herself.\nYou don't want that, do you?\"",
+    "\"Mama loves you so much.\nCan't you do this one little thing for her?\""
+  ], () => choices([
+    { label: "Kill Brownie", fn: killBrownieForMom },
+    {
+      label: "Refuse",
+      fn: () => pages([
+        "You back away.\n\"No.\"",
+        "\"You aren't my mom. She's at home.\"",
+        "The voice softens.\n\"You'll regret this, mortal.\"",
+        "The voice gradually fades away."
+      ], () => {
+        setBackground('bg_crosses.jpg');
+        restMenu('mom', findFriends);
+      })
+    }
+  ]));
+}
+
+function killBrownieForMom() {
+  pages([
+    "Your hands move before your mind catches up.",
+    "You cut open his stomach.\nHe trusts you too much to fight back.\nHe just whimpers and falls.",
+    "He looks at you, wondering why his best friend did this."
+  ], () => {
+    markBrownieDead();
+    pages([
+      "\"Very good, my dear boy. You have made me very proud today.\nBut alas, I'm not your mother, you poor gullible child.\"",
+      "You run into the room and turn on the light.\nThere is no one there.",
+      "Your legs shake and you fall to the ground. \n You feel like puking.",
+      "You just killed Brownie, your best friend."
+    ], () => {
+      choices([
+        { label: "I deserve to die, and rot in hell", fn: () => playOutro('suicideA') }
+      ]);
+    });
+  });
+}
+
+function sendDark(afterMissingChoices) {
+  if (!brownieAlive) {
+    brownieMissing(afterMissingChoices);
+    return;
+  }
+  pages([
+    "You kneel and gesture Brownie into the open dark.",
+    "He wags his tail and runs in, bravely.",
+    "A moment later you hear him scream.",
+    "The illusion of your mother steps into the light holding Brownie.\nShe pulls his intestines out as he screams.",
+    "You lunge at her.\nShe vanishes."
+  ], () => {
+    markBrownieDead();
+    addSanity(4);
+    brownieDeathMoment(() => {
+      setBackground('bg_crosses.jpg');
+      restMenu('mom', findFriends);
+    });
+  });
+}
+
+function brownieDeathMoment(next) {
+  pages([
+    "Brownie...",
+    "You kneel beside him.",
+    "You talk to him like you are back at home.",
+    "You tell him that he didn't deserve this.\nYou failed him.",
+    "Your voice cracks.\nYour hands shake.",
+    "I couldn't protect my Bestfriend."
+  ], () => choices([
+    { label: "I deserve to die", fn: () => playOutro('suicideB') },
+    {
+      label: "Keep going... for him",
+      fn: () => {
+        addSanity(2);
+        pages([
+          "You wipe your face.\nYou stand up.",
+          "You're going to finish this. For him."
+        ], next);
+      }
+    },
+    { label: "Leave the house", fn: () => playOutro('cowardC') }
+  ]));
+}
+
+function findFriends() {
+  if (brownieAlive) {
+    pages([
+      "You kneel beside Brownie.\n\"Find them, boy. Find Tom and Stacy.\"",
+      "He puts his nose to the floor and leads you upstairs.\nHe stops at a wooden ladder leading up to a small door.\nThe attic."
+    ], attic);
+  } else {
+    pages([
+      "You stand alone in the hallway.",
+      "Then you hear muffled screaming and thumping coming from above.",
+      "You follow the sound and go up the ladder to reach....\nThe attic."
+    ], attic);
+  }
+}
+
+function attic() {
+  setBackground('bg_attic.jpg');
+  const tool = weapon || "knife";
+  pages([
+    "You push the door open.",
+    "Tom and Stacy are tied to the rafters.\nBruises and cuts cover their bodies.",
+    "Someone was trying to make them perfect.\nPerfect skin. Perfect teeth. Perfect eyes.",
+    "Their own eyes had been replaced with synthetic ones.\nTheir teeth were perfect, perfectly fake.\nTheir skin was smooth... slightly too smooth.",
+    "A chill ran down your spine as you freed them.",
+    "You cut the ropes with the " + tool + "."
+  ], realityCheck);
+}
+
+function realityCheck() {
+  setBackground('bg_crosses.jpg');
+  pages([
+    "You help them down the stairs.",
+    "Suddenly, the air feels wrong.\nYour SANITY is clouded.",
+    "Tom and Stacy are holding onto you, thanking you with gestures.",
+    "You stand there staring at them disturbingly.",
+    "You punch your stomach hard and then pinch your cheeks untill it starts bleeding slightly.",
+    "Tom and Stacy stand there, horrified.",
+    "\"Is this even real... or just another illusion?\""
+  ], () => choices([
+    {
+      label: "It's real",
+      fn: () => {
+        if (!brownieAlive) afterEscape('cost');
+        else if (sanity <= 5) afterEscape('goodA');
+        else afterEscape('goodB');
+      }
+    },
+    { label: "Nothing is real", fn: nothingIsReal }
+  ]));
+}
+
+function afterEscape(kind) {
+  const pre = [
+    "Tom and Stacy grab your shoulders and shake you until the fog cracks.",
+    "Some 'Thing' was messing with your sanity.\nYou abandon the idea that nothing is real."
+  ];
+  const escapeLines = kind === 'cost'
+    ? [
+        "You escape with both your friends.",
+        "Brownie does not follow. He never will."
+      ]
+    : [
+        "You escape with Tom, Stacy, and Brownie into the night air.",
+        "You don't look back at the house."
+      ];
+  pages(pre, () => {
+    setBackground('bg_road.jpg');
+    pages(escapeLines, () => {
+      setBackground('bg_escape.jpg');
+      playOutro(kind);
+    });
+  });
+}
+
+function nothingIsReal() {
+  setBackground('bg_crosses.jpg');
+  pages([
+    "You decide none of it is real.",
+    "You scream."
+  ], () => {
+    choices([
+      {
+        label: "Look through your pockets",
+        fn: () => {
+          const w = weapon || "knife";
+          choices([
+            {
+              label: "Use the " + w,
+              fn: () => {
+                pages([
+                  "You take the " + w + " and quickly slit both of their throats while screaming:\n\"You both aren't real, What have you done with Tom and Stacy?!\"",
+                  brownieAlive
+                    ? "Brownie is the only one still looking at you normally."
+                    : "You look for Brownie. He is already gone."
+                ], () => {
+                  setBackground('bg_road.jpg');
+                  if (brownieAlive) {
+                    pages(["You leave the house."], () => {
+                      setBackground('bg_secluded.jpg');
+                      playOutro('nothingA');
+                    });
+                  } else {
+                    pages(["Your mind spirals, you feel lightheaded and sick."], () => playOutro('nothingB'));
+                  }
+                });
+              }
+            }
+          ]);
+        }
+      }
+    ]);
+  });
+}
+
+function playOutro(type, fromBar) {
+  if (ended && type !== 'suicideB') return;
+  ended = true;
+  hideDeathMsg(true);
+  clearGlitchTimers();
+  document.getElementById('glitch-overlay').classList.remove('show');
+  document.getElementById('death-msg').classList.remove('show');
+  const sequences = {
+    cowardA: [
+      "You listen to your mom and keep the door closed.",
+      "You were never their friend, just a soulless classmate.\nThey trusted you.\nAnd you abandoned them.",
+      "You reported everything you knew to the police.",
+      "After 5 to 6 weeks of searching the police found nothing of substance and closed the case permanently.\nBut that doesn't matter to you, does it?",
+      "Your friends are somewhere out there.\nYou are nothing more than a Coward."
+    ],
+    cowardB: [
+      "You were scared so you left the house.\nThey were more scared and in danger, yet you still left them.",
+      "You think about them sometimes but then you remember all the trauma and try to forget everything.",
+      "They thought you were braver than this.\nI guess not.",
+      "You're just a Coward.",
+      "Pathetic."
+    ],
+    cowardC: [
+      "You ran out of the house after watching your best friend die infront of your eyes.\nNothing could ever replace him.",
+      "But they were counting on you, werent they?.\nYou could've saved your other friends but you were too traumatized after Brownie's death.",
+      "Should you have stayed?",
+      "Yes.",
+      "Are you a Coward?",
+      "Yes."
+    ],
+    suicideA: [
+      "What have I done?\nHe trusted me, his whole life.\nAnd in return, I killed him.",
+      "No, I don't deserve to live.\nI must pay for this deed.\nI must pay gravely.",
+      "With my life.",
+      "I tie the rope tightly around the fan, the other end...around my neck.",
+      "This will be over quick, I kick the chair and struggle",
+      "I hope you can forgive me, Dear Friend\n Because I know I won't.", 
+    ],
+    suicideB: [
+      ...(fromBar ? ["You have Gone Completely Insane."] : []),
+      "I couldn't continue to live.\nI had seen too much.\nI regret ever coming into this house.",
+      brownieAlive
+        ? "In my last moments I look down to see Brownie trying to snuggle up to me."
+        : "In my last moments I look down to see Brownie... but even he isn't there.",
+      "Sorry Mom.\nSorry Tom, Stacy and Brownie.\nI've failed you all.",
+      "I tie the rope tightly around the fan, the other end...around my neck.",
+      "This will be over quick, I kick the chair and struggle",
+      "A permanent solution.",
+      "I'm no hero."
+    ],
+    cost: [
+      "I saved my friends, but lost my best friend.",
+      "I'll never forget you Brownie, You grew up with me, we were best buds\nI'm scared.",
+      "Scared that I can't live without you.",
+      "Ryan suffered from immense PTSD and trauma following these events and started to become secluded from society.\nTom and Stacy tried to comfort him but he never recovered fully.",
+      "Five years after the incident, Ryan committed suicide due to a drug overdose.",
+      "He left his last letter, written 'To Brownie', informing him that he was \"on his way\"."
+    ],
+    goodA: [
+      "We had done it.\nWe were all finally safe and free.",
+      "I couldn't believe my luck when we escaped that eerie house.\nIt felt like we had survived a war, Yet we made it out in one piece.",
+      "Ryan suffered from minor PTSD and trauma following the events but overall recovered pretty well.",
+      "Tom and Stacy completed college with Ryan and they started a band together.\nBrownie lived a happy and healthy life with Ryan and his mom.",
+      "He even became a national hero and got all the dog treats he wanted\n Peanut Butter flavoured of course.",
+      "Ryan burned the Old lady's house after 2 months, so that nobody could ever witness its horrors ever again.",
+      "All 4 of them lived long, happy and healthy lives.",
+      "Happily Ever After, hopefully."
+    ],
+    goodB: [
+      "I had finally escaped with all my friends.",
+      "I had finally beaten it. I was finally free.",
+      "Or that was what I thought. I thought wrong.",
+      "The house and its horrors still haunt me to this day.\nMom talked about seeing a therapist.",
+      "Ryan suffered from intense PTSD, psychosis, schizophrenia and trauma following the events which happened that night.",
+      "4 years following this incident Ryan was admitted to a mental asylum.\nRyan got out of the asylum in about 2 years and now lives in an old cabin with Brownie.",
+      "Even though he wasn't at peace, Brownie is always there to snuggle up next to him.\nAt least he had his best friend, and his fragile sanity still intact.",
+      "They both grew old together."
+    ],
+    nothingA: [
+      "Is anything even real?\nI grabbed Brownie and sprinted out through the door.",
+      "What had I done?\nI had killed my friends... no they weren't my friends.\nThey weren't real.",
+      "I don't know much, Brownie, but all I know is that you and I are real, and that's enough for me.",
+      "Following the incident, Ryan took Brownie to a very secluded area of town and lived there in a small apartment of an abandoned building.",
+      "Sadly, due to unsafe living conditions, lack of proper food and an unclean environment, Brownie died after 2 years.",
+      "Ryan stopped eating too, when he saw his best friend had stopped eating.\nRyan died shortly after the death of Brownie.",
+      "Cause of Death: Starvation."
+    ],
+    nothingB: [
+      "They took everything from me.\nBut 'They' aren't real.\nNothing is Real.\nSo I killed them.",
+      "They weren't my real friends?!\nAt least you are real Brownie, and you are all I will ever need.",
+      "Ryan picked up Brownie's dead corpse and went home the following day.",
+      "Ryan strangled his mother in her sleep while crying, \"YOU WILL NEVER REPLACE HER\"",
+      "Ryan lived in that house for the rest of his days, covered all the windows and never opened any doors.",
+      "He fed, played and slept with Brownie's corpse.\nHe was happy.",
+      "Food ran out after 4 weeks and Ryan started to eat his mother's corpse which had already rotted.",
+      "Due to the ingestion of rotted flesh, Ryan died shortly after.\nWith Brownie in his arms.",
+      "Wake up...\n But all three of them laid there motionless.",
+      "The police did not like what they found in that home, not one bit."
+    ]
+  };
+
+  const map = {
+    cowardA: ["Coward Ending A", "white", "#8B4513"],
+    cowardB: ["Coward Ending B", "white", "#8B4513"],
+    cowardC: ["Coward Ending C", "white", "#8B4513"],
+    suicideA: ["Suicide Ending A", "red", "white"],
+    suicideB: ["Suicide Ending B", "red", "white"],
+    cost: ["I've Won, But At What Cost? Ending", "black", "white"],
+    goodA: ["Good Ending A", "#555", "#8dce8d"],
+    goodB: ["Good Ending B", "#555", "#8dce8d"],
+    nothingA: ["Nothing Is Real Ending A", "red", "black"],
+    nothingB: ["Nothing Is Real Ending B", "red", "black"]
+  };
+
+  const pagesList = sequences[type] || ["..."];
+  const finish = () => {
+    unlock(type);
+    const [name, bg, col] = map[type];
+    showEndingScreen(name, bg, col);
+  };
+
+  // Nothing B: choice at the "goes to his home" line, then home bg, then rest
+  if (type === 'nothingB') {
+    const pre = pagesList.slice(0, 3);  // through "goes to his home the following day"
+    const post = pagesList.slice(3);    // strangle line onward
+    pages(pre, () => {
+      choices([
+        {
+          label: "Strangle mother",
+          fn: () => {
+            setBackground('bg_home_empty.jpg');
+            pages(post, finish);
+          }
+        }
+      ]);
+    });
+    return;
+  }
+
+  pages(pagesList, finish);
+}
+
+function showEndingScreen(name, bg, color) {
+  const screen = document.getElementById('ending-screen');
+  const nameEl = document.getElementById('ending-name');
+  const endEl = document.getElementById('ending-the-end');
+  screen.classList.remove('show', 'the-end-in');
+  screen.style.display = 'flex';
+  screen.style.background = bg;
+  nameEl.style.color = color;
+  nameEl.textContent = name;
+  endEl.style.color = color;
+  requestAnimationFrame(() => {
+    screen.classList.add('show');
+    setTimeout(() => screen.classList.add('the-end-in'), 1400);
+  });
+}
+</script>
+</body>
+</html>
